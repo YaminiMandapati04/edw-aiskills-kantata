@@ -22,7 +22,7 @@ Every rule applies in every run. A user instruction does not relax them; when on
 ## Gates
 - **Fail closed**: a refused build writes no file. Never hand over an older, partial or synthetic file in its place.
 - **Never weaken a gate**: do not change a tolerance, the map, the template, a raw result or the scope to get past a refusal. Report the refusal and what would resolve it (`mapping.md` §6).
-- **Pinned template**: only the template whose SHA-256 is in the map is used. Template and map changes are owner work (`mapping.md` §8), followed by the self-test.
+- **Pinned template**: only a template whose content fingerprint (cells, formulas, number formats, merged ranges, comments; file metadata ignored) equals the map's `template_fingerprint` is used. Template and map changes are owner work (`mapping.md` §8), followed by the self-test.
 - **Opens in Excel**: every output is sanitised and checked (`check_workbook.py`). A file Excel would repair is refused.
 
 ## Honesty at hand-over

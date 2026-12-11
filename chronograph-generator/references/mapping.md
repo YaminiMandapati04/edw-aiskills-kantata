@@ -125,7 +125,7 @@ Ending Cash is the view's label and ties to Beginning Cash + Net Cash Flow + FX 
 | `a P&L line has no P_AND_L_MULTIPLIER` | The sign of an account is unknown | A view-owner question; never guess the sign |
 | `reconciliation check(s) failed` | The sheet would not tie to the views | Report the rows and months. If only P&L totals fail, the view's sign convention or roll-ups changed; if a cash or ARR chain fails from one month on, the view's opening balance moved. Either way it is a data or mapping question for the skill owner. |
 | `view lines with activity have no row` | The chart of accounts has a new line | The skill owner adds it to the map (a line name, or a remainder), then re-runs the self-test |
-| `the template and the row map disagree` / `template_sha256` | The template changed | §8 |
+| `the template and the row map disagree` / `template_fingerprint` | The template's cells, formulas or number formats changed (a metadata-only re-save, such as through SharePoint, is not refused) | §8; `python scripts/template_fingerprint.py assets/chronograph_template.xlsx --map assets/chronograph_map.json` shows both values |
 | `workbook failed the open check` | Excel would repair the file, a formula has no stored result, the file is in manual calculation, or Excel's recalculation differs from the stored results | Report it with the check output; the skill owner fixes the cause in `clean_template.py` / `sanitize()` |
 
 ## 7. Why Excel used to repair the file, and how it is prevented
@@ -147,6 +147,6 @@ To repair a workbook made by the old refresh, rebuild it with this skill. A file
 ## 8. Changing the template or the map
 
 This is skill-owner work, not part of a run:
-1. `python scripts/clean_template.py --src <new template.xlsx>` writes `assets/chronograph_template.xlsx` and updates `template_sha256` in the map.
+1. `python scripts/clean_template.py --src <new template.xlsx>` writes `assets/chronograph_template.xlsx` and updates `template_fingerprint` (content, not file bytes) in the map.
 2. Make every labelled row of the new template a map entry: a `src`, `formula`, `heading` or `null` with a reason. The build lists any row not in the map, and any map row not in the template.
 3. `python scripts/test_chronograph.py --excel` must pass, and then a governed build must pass every gate.

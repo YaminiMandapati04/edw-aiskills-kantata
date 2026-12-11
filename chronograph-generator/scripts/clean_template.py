@@ -10,13 +10,13 @@ sheet that no longer exists. Excel flags any one of these as "We found a problem
 repair is declined, refuses to open the file; every workbook generated from it inherited the fault.
 
 What it does: keeps only the Actual sheet, removes every defined name and external link, resets the workbook view
-to the first sheet, then saves, runs check_workbook.py on the result and records the file's SHA-256 in the map, so
-the build refuses any other template. Run it once when the template changes; the build also calls sanitize() on
+to the first sheet, then saves, runs check_workbook.py on the result and records the template's content fingerprint
+(template_fingerprint.py: cells, formulas, number formats; file metadata ignored) in the map, so the build refuses
+a template whose content differs. Run it once when the template changes; the build also calls sanitize() on
 every output before saving.
 Exit codes: 0 written, 1 refused.
 """
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -26,6 +26,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+from template_fingerprint import fingerprint  # noqa: E402
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -68,14 +69,6 @@ def sanitize(wb, keep_sheet=None):
     return removed
 
 
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def refuse(msg, **extra):
     print(json.dumps({"status": "REFUSED", "reason": msg, **extra}, indent=2, ensure_ascii=False))
     sys.exit(1)
@@ -113,19 +106,19 @@ def main():
         os.remove(tmp)
         refuse("the cleaned template still fails the workbook check", problems=problems[:20])
     os.replace(tmp, a.out)
-    digest = sha256(a.out)
+    digest = fingerprint(a.out)
     if a.no_pin:
         print(json.dumps({"status": "WRITTEN", "out": a.out, "removed": removed, "pinned": False,
                           "size_bytes": {"before": os.path.getsize(a.src), "after": os.path.getsize(a.out)}}, indent=2))
         return 0
     with open(a.map, encoding="utf-8") as fh:
         text = fh.read()
-    new_text, n = re.subn(r'("template_sha256":\s*)"[^"]*"', lambda m: f'{m.group(1)}"{digest}"', text, count=1)
+    new_text, n = re.subn(r'("template_fingerprint":\s*)"[^"]*"', lambda m: f'{m.group(1)}"{digest}"', text, count=1)
     if n != 1:
-        refuse(f"no template_sha256 entry in {a.map}")
+        refuse(f"no template_fingerprint entry in {a.map}")
     with open(a.map, "w", encoding="utf-8") as fh:
         fh.write(new_text)
-    print(json.dumps({"status": "WRITTEN", "out": a.out, "sha256": digest, "removed": removed,
+    print(json.dumps({"status": "WRITTEN", "out": a.out, "template_fingerprint": digest, "removed": removed,
                       "size_bytes": {"before": os.path.getsize(a.src), "after": os.path.getsize(a.out)}}, indent=2))
     return 0
 

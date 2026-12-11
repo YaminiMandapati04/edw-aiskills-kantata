@@ -351,7 +351,25 @@ def main():
         w.active["B1"] = "Edited title"
         w.save(other)
         code, res = run("build_chronograph.py", "--work", work, "--out", out, "--excel", "off", "--template", other)
-        step("7 a template that differs from the pinned one is refused", code == 1 and "template_sha256" in res.get("reason", ""), json.dumps(res)[:300])
+        step("7 a template whose content differs from the pinned one is refused", code == 1 and "template_fingerprint" in res.get("reason", ""), json.dumps(res)[:300])
+        w = load_workbook(os.path.join(SKILL, "assets", "chronograph_template.xlsx"))
+        fcell = next(c for r in w.active.iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith("="))
+        fcell.value = fcell.value + "+0"
+        w.save(other)
+        code, res = run("build_chronograph.py", "--work", work, "--out", out, "--excel", "off", "--template", other)
+        step("7 a template with one formula changed is refused", code == 1 and "template_fingerprint" in res.get("reason", ""), json.dumps(res)[:300])
+        # 7b a metadata-only re-save (author, dates, SharePoint package parts) is accepted
+        import zipfile
+        resaved = os.path.join(tmp, "resaved_template.xlsx")
+        w = load_workbook(os.path.join(SKILL, "assets", "chronograph_template.xlsx"))
+        w.properties.creator = "Someone Else"
+        w.properties.lastModifiedBy = "SharePoint"
+        w.save(resaved)
+        with zipfile.ZipFile(resaved, "a") as z:
+            z.writestr("customXml/item1.xml", "<?xml version=\"1.0\"?><x/>")
+            z.writestr("[trash]/0000.dat", b"\x00" * 16)
+        code, res = run("build_chronograph.py", "--work", work, "--out", out, "--excel", "off", "--template", resaved)
+        step("7b a metadata-only re-save of the pinned template is accepted and builds", code == 0 and res.get("checks", {}).get("result") == "PASS", json.dumps(res)[:300])
 
         # 8 check_workbook flags the faults that made Excel repair the old template
         import check_workbook

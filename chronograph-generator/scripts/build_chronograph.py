@@ -10,7 +10,7 @@ rewrites the same file) plus <work>/chronograph_report.json.
 
 Deterministic, and fail-closed:
 - Every labelled template row must be in assets/chronograph_map.json and every map row in the template; the template
-  must match the map's SHA-256. Every source must cover every month of the window.
+  must match the map's content fingerprint (cells, formulas, number formats; file metadata ignored). Every source must cover every month of the window.
 - P&L (FINANCE_ANALYTICS): signed with the view's P_AND_L_MULTIPLIER (revenue positive, costs negative). A row reads
   the deepest COA level whose name matches (L6, L5, L4, L3, L2); a group's Other row is the line total less the rows
   named. Every view line with activity must land in a row. Balance sheet and cash flow read the view as stored. ARR
@@ -51,7 +51,8 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import check_workbook                                   # noqa: E402
-from clean_template import sanitize, sha256             # noqa: E402
+from clean_template import sanitize                     # noqa: E402
+from template_fingerprint import fingerprint            # noqa: E402
 
 TEMPLATE = os.path.join(SKILL, "assets", "chronograph_template.xlsx")
 MAP = os.path.join(SKILL, "assets", "chronograph_map.json")
@@ -458,8 +459,11 @@ def build(args):
         man = json.load(fh)
     with open(args.map, encoding="utf-8") as fh:
         mp = json.load(fh)
-    if sha256(args.template) != mp["template_sha256"]:
-        raise Refused(f"{os.path.basename(args.template)} does not match the map's template_sha256: a changed template needs clean_template.py and a map review")
+    tpl_fp = fingerprint(args.template)
+    if tpl_fp != mp.get("template_fingerprint"):
+        raise Refused(f"{os.path.basename(args.template)} does not match the map's template_fingerprint: its cells, formulas or number formats "
+                      "changed (file metadata is ignored); a changed template needs clean_template.py and a map review",
+                      template_fingerprint=tpl_fp, pinned=mp.get("template_fingerprint"))
     y, m = int(man["first_month"][:4]), int(man["first_month"][5:7])
     months = []
     for k in range(man["months"]):
